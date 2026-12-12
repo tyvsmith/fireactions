@@ -113,4 +113,12 @@ set -x ORG <ORG>
 gh api --paginate /orgs/$ORG/actions/runners | jq '.runners[] | select(.status=="offline") | .id' | xargs -I {} gh api --method DELETE /orgs/$ORG/actions/runners/{}
 ```
 
-Please replace `<ORG>` with the name of your GitHub Account or Organization.
+Please replace `<ORG>` with the name of your GitHub Organization.
+
+For pools with `runner.repository`, use the repository endpoints instead, authenticated as a repository administrator:
+
+```bash
+export GH_PAGER=
+export REPO="<OWNER>/<REPO>"
+gh api --paginate /repos/$REPO/actions/runners | jq '.runners[] | select(.status=="offline") | .id' | xargs -I {} gh api --method DELETE /repos/$REPO/actions/runners/{}
+```

@@ -107,11 +107,20 @@ pools:
     # Required: true
     group_id: 1
     #
-    # Organization name.
+    # Organization to register the runners with.
     #
-    # Required: true
+    # Required: true, unless repository is set. Mutually exclusive with repository.
     #
     organization: hostinger
+    #
+    # Repository to register the runners with, in owner/repo format. Use this for
+    # repositories owned by a personal account, which can't have organization
+    # runners. The GitHub App must be installed on the repository with the
+    # Administration (read and write) repository permission.
+    #
+    # Required: true, unless organization is set. Mutually exclusive with organization.
+    #
+    # repository: octocat/hello-world
     #
     # Labels to apply to the GitHub runner.
     #

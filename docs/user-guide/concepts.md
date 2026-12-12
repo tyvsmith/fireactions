@@ -36,3 +36,5 @@ pools:
 ```
 
 This will create a pool named `example` with 5 replicas for the GitHub runners. The runners will have the labels `self-hosted` and `fireactions`, and will use the specified Firecracker configuration.
+
+Runners register with the organization set in `runner.organization`. To register them with a single repository instead, for example one owned by a personal account, set `runner.repository` to `owner/repo` and leave out `organization`.

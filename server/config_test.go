@@ -121,3 +121,31 @@ func TestNewConfigPoolLimitsInvalid(t *testing.T) {
 	_, err := NewConfig("testdata/config5.yaml")
 	assert.ErrorContains(t, err, "Config.Pools[0].MaxLifetime")
 }
+
+func TestNewConfigRepositoryScope(t *testing.T) {
+	config, err := NewConfig("testdata/config-repository.yaml")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	assert.Equal(t, "octocat/hello-world", config.Pools[0].Runner.Repository)
+	assert.Empty(t, config.Pools[0].Runner.Organization)
+
+	pool := &Pool{config: config.Pools[0]}
+	owner, repo, ok := pool.repository()
+	assert.True(t, ok)
+	assert.Equal(t, "octocat", owner)
+	assert.Equal(t, "hello-world", repo)
+}
+
+func TestNewConfigScopeRequired(t *testing.T) {
+	_, err := NewConfig("testdata/config-no-scope.yaml")
+	assert.ErrorContains(t, err, "Organization")
+
+	_, err = NewConfig("testdata/config-both-scopes.yaml")
+	assert.ErrorContains(t, err, "Organization")
+}
+
+func TestNewConfigRepositoryInvalid(t *testing.T) {
+	_, err := NewConfig("testdata/config-repository-invalid.yaml")
+	assert.ErrorContains(t, err, "Config.Pools[0].Runner.Repository")
+}

@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/firecracker-microvm/firecracker-go-sdk"
 	"github.com/firecracker-microvm/firecracker-go-sdk/client/models"
@@ -39,11 +40,16 @@ type GitHubConfig struct {
 	AppID         int64  `yaml:"app_id" validate:"required"`
 }
 
+// RunnerConfig configures the GitHub runners of a Pool. Runners register with
+// either an organization or a single repository (owner/repo); exactly one of
+// Organization and Repository must be set. Repository scope is the only option
+// for repositories owned by a personal account.
 type RunnerConfig struct {
 	Name            string   `yaml:"name" validate:"required"`
 	ImagePullPolicy string   `yaml:"image_pull_policy" validate:"required,oneof=Always Never IfNotPresent"`
 	Image           string   `yaml:"image" validate:"required"`
-	Organization    string   `yaml:"organization" validate:"required"`
+	Organization    string   `yaml:"organization" validate:"required_without=Repository,excluded_with=Repository"`
+	Repository      string   `yaml:"repository" validate:"required_without=Organization,omitempty,github_repository"`
 	GroupID         int64    `yaml:"group_id" validate:"required"`
 	Labels          []string `yaml:"labels" validate:"required"`
 }
@@ -167,5 +173,17 @@ func (c *Config) Load() error {
 
 // Validate validates the configuration.
 func (c *Config) Validate() error {
-	return validator.New().Struct(c)
+	v := validator.New()
+	if err := v.RegisterValidation("github_repository", validateGitHubRepository); err != nil {
+		return err
+	}
+
+	return v.Struct(c)
+}
+
+// validateGitHubRepository checks that a field holds a repository in
+// owner/repo format.
+func validateGitHubRepository(fl validator.FieldLevel) bool {
+	owner, repo, ok := strings.Cut(fl.Field().String(), "/")
+	return ok && owner != "" && repo != "" && !strings.Contains(repo, "/")
 }

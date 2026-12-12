@@ -23,7 +23,8 @@ Before you begin, ensure you have:
 - **KVM virtualization support** - Firecracker requires hardware virtualization
 - **GitHub App credentials**:
     - App ID
-    - App must be installed on your target organization
+    - App must be installed on your target organization, or on the target repository for repository-scoped pools
+      (`runner.repository`, required for personal accounts)
     - Private key (PEM format)
     - See [Creating GitHub Apps](https://docs.github.com/en/apps/creating-github-apps) for setup instructions
 - **Dedicated block device** for Containerd storage (e.g., `/dev/nvme1n1`, `/dev/sdb`)
@@ -412,7 +413,7 @@ pools:
     image: ghcr.io/hostinger/fireactions-images/ubuntu22.04:latest
     image_pull_policy: IfNotPresent  # or Always to pull on every run
     group_id: 1  # Runner group ID in GitHub (1 = default)
-    organization: YOUR_GITHUB_ORGANIZATION  # or use 'repository: owner/repo'
+    organization: YOUR_GITHUB_ORGANIZATION  # or 'repository: owner/repo' instead, never both
     labels:
     - self-hosted
     - fireactions

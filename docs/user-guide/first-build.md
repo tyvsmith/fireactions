@@ -6,7 +6,7 @@ After installing and configuring Fireactions, verify your setup by running a tes
 
 Check your GitHub organization's Actions settings to confirm runners are registered:
 
-1. Navigate to your GitHub organization settings
+1. Navigate to your GitHub organization settings (or the repository settings, for pools with `runner.repository`)
 2. Go to **Actions** → **Runners**
 3. Verify that runners are listed as **Idle** and ready to receive jobs
 

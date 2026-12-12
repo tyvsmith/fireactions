@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -518,7 +519,7 @@ func (p *Pool) createMachine(ctx context.Context) error {
 
 	installationID := p.installationID.Load()
 	if installationID == 0 {
-		installation, _, err := p.github.Apps.FindOrganizationInstallation(ctx, p.config.Runner.Organization)
+		installation, err := p.findInstallation(ctx)
 		if err != nil {
 			return fmt.Errorf("github: %w", err)
 		}
@@ -528,11 +529,17 @@ func (p *Pool) createMachine(ctx context.Context) error {
 	}
 
 	client := p.github.Installation(installationID)
-	jitConfig, _, err := client.Actions.GenerateOrgJITConfig(ctx, p.config.Runner.Organization, &githubv63.GenerateJITConfigRequest{
+	jitRequest := &githubv63.GenerateJITConfigRequest{
 		Name:          runnerName,
 		RunnerGroupID: p.config.Runner.GroupID,
 		Labels:        p.config.Runner.Labels,
-	})
+	}
+	var jitConfig *githubv63.JITRunnerConfig
+	if owner, repo, ok := p.repository(); ok {
+		jitConfig, _, err = client.Actions.GenerateRepoJITConfig(ctx, owner, repo, jitRequest)
+	} else {
+		jitConfig, _, err = client.Actions.GenerateOrgJITConfig(ctx, p.config.Runner.Organization, jitRequest)
+	}
 	if err != nil {
 		return fmt.Errorf("github: %w", err)
 	}
@@ -717,6 +724,24 @@ func (p *Pool) createSnapshot(ctx context.Context, image containerd.Image, snaps
 	return mounts, nil
 }
 
+// repository splits runner.repository into owner and name. ok is false for
+// organization-scoped pools.
+func (p *Pool) repository() (owner, repo string, ok bool) {
+	owner, repo, ok = strings.Cut(p.config.Runner.Repository, "/")
+	return owner, repo, ok && owner != "" && repo != ""
+}
+
+// findInstallation looks up the GitHub App installation for the pool's
+// repository, or its organization when no repository is configured.
+func (p *Pool) findInstallation(ctx context.Context) (*githubv63.Installation, error) {
+	if owner, repo, ok := p.repository(); ok {
+		installation, _, err := p.github.Apps.FindRepositoryInstallation(ctx, owner, repo)
+		return installation, err
+	}
+	installation, _, err := p.github.Apps.FindOrganizationInstallation(ctx, p.config.Runner.Organization)
+	return installation, err
+}
+
 // deleteGitHubRunner removes a runner from GitHub Actions
 func (p *Pool) deleteGitHubRunner(runnerName string, runnerID int64) {
 	if runnerID == 0 {
@@ -733,7 +758,12 @@ func (p *Pool) deleteGitHubRunner(runnerName string, runnerID int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	_, err := client.Actions.RemoveOrganizationRunner(ctx, p.config.Runner.Organization, runnerID)
+	var err error
+	if owner, repo, ok := p.repository(); ok {
+		_, err = client.Actions.RemoveRunner(ctx, owner, repo, runnerID)
+	} else {
+		_, err = client.Actions.RemoveOrganizationRunner(ctx, p.config.Runner.Organization, runnerID)
+	}
 	if err != nil {
 		p.logger.Error().Err(err).Msgf("Failed to delete GitHub runner %s (ID: %d)", runnerName, runnerID)
 		return
